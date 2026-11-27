@@ -65,3 +65,5 @@ class HomeProvider extends ChangeNotifier {
 }
 ValueNotifier<bool> isLoading=ValueNotifier(false);
 ValueNotifier<bool> isDeleting=ValueNotifier(false);
+
+
