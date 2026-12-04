@@ -6,11 +6,14 @@ enum HomeStatus { loading, success, error }
 class HomeProvider extends ChangeNotifier {
   HomeStatus status = HomeStatus.loading;
   List data = [];
+  List likes = [];
 
   Future<void> getLaptops() async {
     try {
       final result = await HomeRepository.getLaptops();
+      final likesResult = await HomeRepository.getLikes();
       data = result;
+      likes = likesResult;
       status = HomeStatus.success;
       notifyListeners();
     } catch (e) {
@@ -40,25 +43,43 @@ class HomeProvider extends ChangeNotifier {
     }
   }
 
-  bool isLiked(String id) {
-    return data.any((e) => e["id"].toString() == id && e["isLiked"] == true);
+  bool isLiked(String productId) {
+    return likes.any((e) => e["productId"].toString() == productId);
   }
 
-  Future<void> toggleLike(String id) async {
-    final index = data.indexWhere((e) => e["id"].toString() == id);
-    if (index == -1) return;
-    final old = data[index]["isLiked"] == true;
-    data[index]["isLiked"] = !old;
-    notifyListeners();
-    try {
-      await HomeRepository.updateLike(id, !old);
-    } catch (e) {
-      data[index]["isLiked"] = old;
+  Future<void> toggleLike(String productId) async {
+    final likeIndex =
+        likes.indexWhere((e) => e["productId"].toString() == productId);
+
+    if (likeIndex != -1) {
+      final removedItem = likes[likeIndex];
+      likes.removeAt(likeIndex);
       notifyListeners();
+
+      try {
+        await HomeRepository.removeLike(removedItem["id"].toString());
+      } catch (e) {
+        likes.insert(likeIndex, removedItem);
+        notifyListeners();
+      }
+    } else {
+      final productIndex =
+          data.indexWhere((e) => e["id"].toString() == productId);
+      if (productIndex == -1) return;
+
+      final product = Map<String, dynamic>.from(data[productIndex]);
+      product.remove("id");
+      product["productId"] = productId;
+
+      try {
+        final createdLike = await HomeRepository.addLike(product);
+        likes.add(createdLike);
+        notifyListeners();
+      } catch (e) {
+        notifyListeners();
+      }
     }
   }
 
-  List get likedProducts {
-    return data.where((e) => e["isLiked"] == true).toList();
-  }
+  List get likedProducts => likes;
 }
